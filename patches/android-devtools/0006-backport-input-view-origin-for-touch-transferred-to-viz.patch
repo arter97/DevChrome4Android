@@ -13,7 +13,7 @@ Applied-Upstream: 866a2a0d07225e707884a2476acd8a841f3fe5dc (refs/heads/main@{#17
 
 --- a/ui/android/java/src/org/chromium/ui/base/EventForwarder.java
 +++ b/ui/android/java/src/org/chromium/ui/base/EventForwarder.java
-@@ -68,6 +68,10 @@ public class EventForwarder {
+@@ -72,6 +72,10 @@ public class EventForwarder {
      private float mCurrentTouchOffsetX;
      private float mCurrentTouchOffsetY;
  
@@ -24,7 +24,7 @@ Applied-Upstream: 866a2a0d07225e707884a2476acd8a841f3fe5dc (refs/heads/main@{#17
      // Offset for the drag events that's dispatching through other views.
      private float mDragDispatchingOffsetX;
      private float mDragDispatchingOffsetY;
-@@ -272,14 +276,17 @@ public class EventForwarder {
+@@ -283,14 +287,17 @@ public class EventForwarder {
          return false;
      }
  
@@ -44,7 +44,7 @@ Applied-Upstream: 866a2a0d07225e707884a2476acd8a841f3fe5dc (refs/heads/main@{#17
      }
  
      private boolean sendTouchEvent(MotionEvent event, boolean isTouchHandleEvent) {
-@@ -402,6 +409,19 @@ public class EventForwarder {
+@@ -413,6 +420,19 @@ public class EventForwarder {
      }
  
      /**
@@ -61,6 +61,6 @@ Applied-Upstream: 866a2a0d07225e707884a2476acd8a841f3fe5dc (refs/heads/main@{#17
 +    }
 +
 +    /**
-      * Creates a new motion event differed from the given event by current touch offset
-      * if the offset is not zero.
-      * @param src Source motion event.
+      * Creates a new motion event differed from the given event by current touch offset if the
+      * offset is not zero.
+      *

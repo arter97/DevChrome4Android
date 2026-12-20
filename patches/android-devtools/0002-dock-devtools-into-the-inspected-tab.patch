@@ -1,9 +1,10 @@
 Description: Dock DevTools into the inspected tab on Android
- Upstream opens DevTools on Android as a separate tab ("Docking is not
- supported yet"). This makes DevToolsWindow dockable on Android, like on
- desktop: the DevTools frontend lays out itself and the inspected page for
- every dock side (right/bottom/left) and reports the inspected page bounds
- through SetInspectedPageBounds(), which also drives the device mode toolbar.
+ Upstream opens DevTools on Android in a separate DevToolsActivity window
+ ("Docking is not supported yet"). This makes DevToolsWindow dockable on
+ Android, like on desktop: the DevTools frontend lays out itself and the
+ inspected page for every dock side (right/bottom/left) and reports the
+ inspected page bounds through SetInspectedPageBounds(), which also drives
+ the device mode toolbar.
  .
  UpdateBrowserWindow() notifies the Java embedder (DevToolsDock.java), which
  queries the docked frontend and the inspected contents bounds. Undocking
@@ -132,18 +133,14 @@ Forwarded: not-needed
 +}
 --- a/chrome/browser/devtools/BUILD.gn
 +++ b/chrome/browser/devtools/BUILD.gn
-@@ -242,7 +242,10 @@ static_library("devtools") {
-       "protocol/target_handler_android.h",
-     ]
+@@ -262,6 +262,7 @@ static_library("devtools") {
  
--    deps += [ "//chrome/browser/ui/android/tab_model" ]
-+    deps += [
+     deps += [
+       "//chrome/android:chrome_jni_headers",
 +      "//chrome/browser/devtools/android:jni",
-+      "//chrome/browser/ui/android/tab_model",
-+    ]
-   } else {
-     public_deps += [
-       "//chrome/browser/ui:browser_list",
+       "//chrome/browser/ui/android/tab_model",
+       "//chrome/browser/ui/browser_window",
+       "//chrome/browser/ui/browser_window:create_browser_window",
 --- a/chrome/browser/devtools/devtools_window_android.cc
 +++ b/chrome/browser/devtools/devtools_window_android.cc
 @@ -4,8 +4,17 @@
@@ -231,7 +228,18 @@ Forwarded: not-needed
 +DEFINE_JNI(DevToolsDock)
 --- a/chrome/browser/devtools/devtools_window.cc
 +++ b/chrome/browser/devtools/devtools_window.cc
-@@ -1032,6 +1032,24 @@ void DevToolsWindow::Show(const DevTools
+@@ -616,6 +616,10 @@ content::WebContents* DevToolsWindow::Ge
+   // until we decided on docking.
+   bool is_docked_set = window->life_stage_ == kLoadCompleted ||
+                        window->life_stage_ == kIsDockedSet;
++#if BUILDFLAG(IS_ANDROID)
++  // DevTools always dock when they can on Android (see SetIsDocked()).
++  is_docked_set = is_docked_set || window->can_dock_;
++#endif
+   if (!is_docked_set) {
+     return nullptr;
+   }
+@@ -1042,6 +1046,24 @@ void DevToolsWindow::Show(const DevTools
    }
  
  #if BUILDFLAG(IS_ANDROID)
@@ -253,10 +261,28 @@ Forwarded: not-needed
 +    return;
 +  }
 +
-   if (TabModelList::models().empty()) {
+   if (!owned_main_web_contents_ || launched_activity_) {
      return;
    }
-@@ -1365,8 +1383,8 @@ DevToolsWindow* DevToolsWindow::Create(
+@@ -1321,6 +1343,17 @@ DevToolsWindow::DevToolsWindow(
+         checker->AddObserver(base::BindRepeating(
+             &DevToolsWindow::OnDevToolsPolicyChanged, base::Unretained(this)));
+   }
++
++#if BUILDFLAG(IS_ANDROID)
++  // Views are sized by the embedder once attached on Android (see
++  // RenderWidgetHostViewAndroid::SetSize()), so the docked page can't be
++  // initialized to the right size above. Let the embedder dock it right away
++  // instead: the frontend lays itself out while loading, e.g. it fits the
++  // device mode scale to its initial size.
++  if (can_dock_ && inspected_web_contents) {
++    UpdateBrowserWindow();
++  }
++#endif
+ }
+ 
+ void DevToolsWindow::OnDevToolsPolicyChanged() {
+@@ -1388,8 +1421,8 @@ DevToolsWindow* DevToolsWindow::Create(
  
    SessionID inspected_browser_session_id = SessionID::InvalidValue();
  #if BUILDFLAG(IS_ANDROID)
@@ -267,7 +293,7 @@ Forwarded: not-needed
  #else
    if (inspected_web_contents) {
      // Check for a place to dock.
-@@ -1434,6 +1452,10 @@ GURL DevToolsWindow::GetDevToolsURL(Prof
+@@ -1459,6 +1492,10 @@ GURL DevToolsWindow::GetDevToolsURL(Prof
        url = kDefaultFrontendURL + remote_base + tab_target;
        if (can_dock) {
          url += "&can_dock=true";
@@ -278,7 +304,7 @@ Forwarded: not-needed
        }
        if (!panel.empty()) {
          url += "&panel=" + panel;
-@@ -1681,7 +1703,9 @@ void DevToolsWindow::ActivateWindow() {
+@@ -1711,7 +1748,9 @@ void DevToolsWindow::ActivateWindow() {
      return;
    }
  #if BUILDFLAG(IS_ANDROID)
@@ -289,7 +315,7 @@ Forwarded: not-needed
  #else
    if (is_docked_ && GetInspectedBrowserWindow()) {
      main_web_contents_->Focus();
-@@ -1739,6 +1763,12 @@ void DevToolsWindow::SetIsDocked(bool do
+@@ -1784,6 +1823,12 @@ void DevToolsWindow::SetIsDocked(bool do
    if (!can_dock_) {
      dock_requested = false;
    }
@@ -304,7 +330,7 @@ Forwarded: not-needed
    is_docked_ = dock_requested;
 --- a/chrome/browser/devtools/devtools_ui_bindings.cc
 +++ b/chrome/browser/devtools/devtools_ui_bindings.cc
-@@ -414,7 +414,7 @@ std::string SanitizeFrontendQueryParam(c
+@@ -432,7 +432,7 @@ std::string SanitizeFrontendQueryParam(c
    if (key == "can_dock" || key == "debugFrontend" || key == "isSharedWorker" ||
        key == "v8only" || key == "remoteFrontend" || key == "nodeFrontend" ||
        key == "hasOtherClients" || key == "uiDevTools" ||

@@ -1,34 +1,122 @@
 Description: Show "Developer tools" in the app menu
  Upstream only lists "Developer tools" in the "More tools" submenu, which
- requires the SubmenusInAppMenu feature. Like "Reader mode", show it as a
- top-level app menu item when submenus are disabled, and on all form factors
- instead of only on tablets.
+ requires app menu submenus (SubmenusInAppMenu, or SubmenusInAppMenuLff on
+ tablets), and only on tablets. Show it as a top-level app menu item instead,
+ with and without submenus, and on all form factors.
 Author: Claude Opus 5.5 <noreply@anthropic.com>
 Forwarded: not-needed
 
 --- a/chrome/android/java/src/org/chromium/chrome/browser/tabbed_mode/TabbedAppMenuPropertiesDelegate.java
 +++ b/chrome/android/java/src/org/chromium/chrome/browser/tabbed_mode/TabbedAppMenuPropertiesDelegate.java
-@@ -418,6 +418,12 @@ public class TabbedAppMenuPropertiesDele
-             modelList.add(buildReaderModeItem(currentTab));
+@@ -497,6 +497,11 @@ public class TabbedAppMenuPropertiesDele
+             modelList.add(buildReaderModeItem(currentTab, shouldShowIconBeforeItem));
          }
  
 +        // Developer tools
-+        if (!ChromeFeatureList.isEnabled(ChromeFeatureList.SUBMENUS_IN_APP_MENU)
-+                && shouldShowDevToolsItem(currentTab)) {
-+            modelList.add(buildDevToolsItem(currentTab));
++        if (mMoreToolsItemBuilder.shouldShowDevToolsItem(currentTab)) {
++            modelList.add(mMoreToolsItemBuilder.buildDevToolsItem(shouldShowIconBeforeItem));
 +        }
 +
          // Open with ...
          if (shouldShowOpenWithItem(currentTab)) {
-             modelList.add(buildOpenWithItem(currentTab, shouldShowIconBeforeItem()));
-@@ -1029,10 +1035,6 @@ public class TabbedAppMenuPropertiesDele
-             return false;
+             modelList.add(buildOpenWithItem(currentTab, shouldShowIconBeforeItem));
+@@ -701,6 +706,11 @@ public class TabbedAppMenuPropertiesDele
+             modelList.add(buildMoreToolsItem(currentTab));
          }
  
--        if (!DeviceFormFactor.isNonMultiDisplayContextOnTablet(mContext)) {
--            return false;
--        }
++        // Developer tools
++        if (mMoreToolsItemBuilder.shouldShowDevToolsItem(currentTab)) {
++            modelList.add(mMoreToolsItemBuilder.buildDevToolsItem(shouldShowIconBeforeItem()));
++        }
++
+         // Open with ...
+         if (shouldShowOpenWithItem(currentTab)) {
+             modelList.add(buildOpenWithItem(currentTab, shouldShowIconBeforeItem));
+@@ -1231,10 +1241,6 @@ public class TabbedAppMenuPropertiesDele
+                         submenuItems.add(mMoreToolsItemBuilder.buildTaskManagerItem());
+                     }
+ 
+-                    if (mMoreToolsItemBuilder.shouldShowDevToolsItem(currentTab)) {
+-                        submenuItems.add(mMoreToolsItemBuilder.buildDevToolsItem());
+-                    }
 -
-         if (currentTab == null || currentTab.isNativePage()) {
-             return false;
+                     if (!submenuItems.isEmpty()
+                             && submenuItems.get(submenuItems.size() - 1).type
+                                     == AppMenuHandler.AppMenuItemType.DIVIDER) {
+--- a/chrome/android/java/src/org/chromium/chrome/browser/tabbed_mode/MoreToolsItemBuilder.java
++++ b/chrome/android/java/src/org/chromium/chrome/browser/tabbed_mode/MoreToolsItemBuilder.java
+@@ -28,7 +28,6 @@ import org.chromium.components.embedder_
+ import org.chromium.content_public.browser.ContentFeatureList;
+ import org.chromium.content_public.browser.ContentFeatureMap;
+ import org.chromium.content_public.browser.WebContents;
+-import org.chromium.ui.base.DeviceFormFactor;
+ import org.chromium.ui.modelutil.MVCListAdapter.ListItem;
+ import org.chromium.ui.modelutil.PropertyModel;
+ import org.chromium.url.GURL;
+@@ -119,8 +118,7 @@ public class MoreToolsItemBuilder {
+                 || shouldShowTabLayoutToggleItem()
+                 || shouldShowNtpCustomizations(currentTab)
+                 || mPageInfoVisibilitySupplier.get()
+-                || TaskManager.isEnabled()
+-                || shouldShowDevToolsItem(currentTab)) {
++                || TaskManager.isEnabled()) {
+             return true;
          }
+ 
+@@ -252,7 +250,6 @@ public class MoreToolsItemBuilder {
+      */
+     public boolean shouldShowDevToolsItem(@Nullable Tab currentTab) {
+         if (!ContentFeatureMap.isEnabled(ContentFeatureList.ANDROID_DEV_TOOLS_FRONTEND)
+-                || !DeviceFormFactor.isNonMultiDisplayContextOnTablet(mContext)
+                 || currentTab == null
+                 || currentTab.isNativePage()) {
+             return false;
+@@ -267,15 +264,15 @@ public class MoreToolsItemBuilder {
+     }
+ 
+     /** Builds the "Dev tools" menu item. */
+-    public ListItem buildDevToolsItem() {
++    public ListItem buildDevToolsItem(boolean showIcon) {
+         return AppMenuItemUtils.createStandardListItem(
+                 AppMenuItemUtils.buildModelForStandardMenuItem(
+                         mContext,
+                         mAppMenuItemTheme,
+                         R.id.dev_tools,
+                         R.string.menu_dev_tools,
+-                        Resources.ID_NULL,
++                        showIcon ? R.drawable.ic_devtools_24dp : Resources.ID_NULL,
+                         mIsMenuIconAtStart),
+-                /* showIcon= */ false);
++                showIcon);
+     }
+ }
+--- a/chrome/android/chrome_java_resources.gni
++++ b/chrome/android/chrome_java_resources.gni
+@@ -307,6 +307,7 @@ chrome_java_resources = [
+   "java/res/drawable/ic_cloud_off_24dp.xml",
+   "java/res/drawable/ic_cloud_offline_24dp.xml",
+   "java/res/drawable/ic_colorize_24dp.xml",
++  "java/res/drawable/ic_devtools_24dp.xml",
+   "java/res/drawable/ic_dock_to_right_24dp.xml",
+   "java/res/drawable/ic_drag_handle_24dp.xml",
+   "java/res/drawable/ic_error.xml",
+--- /dev/null
++++ b/chrome/android/java/res/drawable/ic_devtools_24dp.xml
+@@ -0,0 +1,17 @@
++<?xml version="1.0" encoding="utf-8"?>
++<!--
++Copyright 2026 The Chromium Authors
++Use of this source code is governed by a BSD-style license that can be
++found in the LICENSE file.
++-->
++
++<!-- Material Symbols "code". -->
++<vector xmlns:android="http://schemas.android.com/apk/res/android"
++    android:width="24dp"
++    android:height="24dp"
++    android:viewportWidth="960"
++    android:viewportHeight="960"
++    android:tint="?attr/colorControlNormal">
++  <path android:fillColor="@android:color/white"
++    android:pathData="M320,720L80,480L320,240L377,297L193,481L376,664L320,720ZM640,720L583,663L767,479L584,296L640,240L880,480L640,720Z"/>
++</vector>

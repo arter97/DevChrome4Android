@@ -15,17 +15,17 @@ Forwarded: not-needed
 
 --- a/chrome/android/chrome_java_sources.gni
 +++ b/chrome/android/chrome_java_sources.gni
-@@ -307,6 +307,7 @@ chrome_java_sources = [
-   "java/src/org/chromium/chrome/browser/compositor/CompositorSurfaceManagerImpl.java",
+@@ -342,6 +342,7 @@ chrome_java_sources = [
    "java/src/org/chromium/chrome/browser/compositor/CompositorView.java",
    "java/src/org/chromium/chrome/browser/compositor/CompositorViewHolder.java",
+   "java/src/org/chromium/chrome/browser/compositor/CompositorViewHolderSupplier.java",
 +  "java/src/org/chromium/chrome/browser/compositor/DockedDevToolsHost.java",
    "java/src/org/chromium/chrome/browser/compositor/LayerTitleCache.java",
    "java/src/org/chromium/chrome/browser/compositor/layouts/Layout.java",
    "java/src/org/chromium/chrome/browser/compositor/layouts/LayoutManagerChrome.java",
 --- a/chrome/android/java/src/org/chromium/chrome/browser/compositor/CompositorViewHolder.java
 +++ b/chrome/android/java/src/org/chromium/chrome/browser/compositor/CompositorViewHolder.java
-@@ -202,6 +202,7 @@ public class CompositorViewHolder extend
+@@ -216,6 +216,7 @@ public class CompositorViewHolder extend
  
      /** The currently attached View. */
      private @Nullable View mView;
@@ -33,7 +33,7 @@ Forwarded: not-needed
  
      /** The index of the {@link VirtualView} that has keyboard focus. */
      private int mKeyboardFocusIndex;
-@@ -277,13 +278,21 @@ public class CompositorViewHolder extend
+@@ -307,13 +308,21 @@ public class CompositorViewHolder extend
                          @Override
                          public float getLeft() {
                              updateCacheViewport();
@@ -57,7 +57,7 @@ Forwarded: not-needed
                          }
  
                          @Override
-@@ -712,6 +721,10 @@ public class CompositorViewHolder extend
+@@ -822,6 +831,10 @@ public class CompositorViewHolder extend
          }
  
          setTab(null);
@@ -68,7 +68,7 @@ Forwarded: not-needed
          if (mApplicationBottomInsetSupplier != null) {
              assert mOnViewportInsetsChanged != null;
              mApplicationBottomInsetSupplier.getSupplier().removeObserver(mOnViewportInsetsChanged);
-@@ -737,6 +750,11 @@ public class CompositorViewHolder extend
+@@ -847,6 +860,11 @@ public class CompositorViewHolder extend
          mActivity = assumeNonNull(windowAndroid.getActivity().get());
          mCompositorView.initNativeCompositor(windowAndroid, tabContentManager);
  
@@ -80,28 +80,25 @@ Forwarded: not-needed
          if (mControlContainer != null) {
              mCompositorView
                      .getResourceManager()
-@@ -1047,7 +1065,19 @@ public class CompositorViewHolder extend
-         int verticalViewportInsets = controlsInsets + keyboardInset;
+@@ -1253,6 +1271,17 @@ public class CompositorViewHolder extend
+         }
  
          if (isAttachedToWindow(view)) {
--            webContents.setSize(width - horizontalViewportInsets, height - verticalViewportInsets);
-+            int contentWidth = width - horizontalViewportInsets;
-+            int contentHeight = height - verticalViewportInsets;
 +            // DevTools docked into the tab take over the content area and request the bounds of
 +            // the inspected contents within it.
 +            Rect inspectedBounds =
 +                    mDockedDevToolsHost != null && tab == getCurrentTab()
-+                            ? mDockedDevToolsHost.layout(webContents, contentWidth, contentHeight)
++                            ? mDockedDevToolsHost.layout(
++                                    webContents, webContentsWidth, webContentsHeight)
 +                            : null;
 +            if (inspectedBounds != null && !inspectedBounds.isEmpty()) {
-+                contentWidth = inspectedBounds.width();
-+                contentHeight = inspectedBounds.height();
++                webContentsWidth = inspectedBounds.width();
++                webContentsHeight = inspectedBounds.height();
 +            }
-+            webContents.setSize(contentWidth, contentHeight);
+             webContents.setSize(webContentsWidth, webContentsHeight);
  
              // Dispatch the geometrychange JavaScript event to the page.
-             // TODO(bokan): This doesn't belong in updateWebContentsSize. Ideally the content/ layer
-@@ -1466,9 +1496,19 @@ public class CompositorViewHolder extend
+@@ -1816,9 +1845,19 @@ public class CompositorViewHolder extend
              mContentOverlayVisiblity = show;
              mCanBeFocusable = canBeFocusable;
              updateContentOverlayVisibility(mContentOverlayVisiblity);
@@ -121,7 +118,7 @@ Forwarded: not-needed
      @Override
      public LayoutRenderHost getLayoutRenderHost() {
          return this;
-@@ -1513,6 +1553,7 @@ public class CompositorViewHolder extend
+@@ -1874,6 +1913,7 @@ public class CompositorViewHolder extend
      public void setBrowserControlsManager(BrowserControlsManager manager) {
          mBrowserControlsManager = manager;
          mBrowserControlsManager.addObserver(this);
@@ -129,7 +126,7 @@ Forwarded: not-needed
          onViewportChanged();
      }
  
-@@ -1736,6 +1777,7 @@ public class CompositorViewHolder extend
+@@ -2111,6 +2151,7 @@ public class CompositorViewHolder extend
          updateContentOverlayVisibility(mContentOverlayVisiblity);
  
          if (mTabVisible != null) initializeTab(mTabVisible);
@@ -479,7 +476,7 @@ Forwarded: not-needed
  import android.graphics.RectF;
  import android.os.SystemClock;
  import android.util.SparseArray;
-@@ -77,6 +78,7 @@ import org.chromium.chrome.browser.ui.ed
+@@ -78,6 +79,7 @@ import org.chromium.chrome.browser.ui.ed
  import org.chromium.components.browser_ui.widget.gesture.BackPressHandler;
  import org.chromium.components.browser_ui.widget.gesture.SwipeGestureListener.SwipeHandler;
  import org.chromium.components.embedder_support.util.UrlConstants;
@@ -487,7 +484,7 @@ Forwarded: not-needed
  import org.chromium.ui.base.LocalizationUtils;
  import org.chromium.ui.base.SPenSupport;
  import org.chromium.ui.modelutil.PropertyKey;
-@@ -898,6 +900,17 @@ public class LayoutManagerImpl
+@@ -913,6 +915,17 @@ public class LayoutManagerImpl
      }
  
      /**
@@ -515,7 +512,7 @@ Forwarded: not-needed
  import android.graphics.RectF;
  
  import androidx.annotation.Px;
-@@ -517,6 +518,18 @@ public class StaticLayout extends Layout
+@@ -515,6 +516,18 @@ public class StaticLayout extends Layout
          mModel.set(LayoutTab.CONTENT_OFFSET_X, contentOffsetX);
      }
  
@@ -612,18 +609,7 @@ Forwarded: not-needed
      }
 --- a/chrome/browser/android/compositor/scene_layer/static_tab_scene_layer.cc
 +++ b/chrome/browser/android/compositor/scene_layer/static_tab_scene_layer.cc
-@@ -13,8 +13,10 @@
- #include "chrome/browser/android/compositor/layer_title_cache.h"
- #include "chrome/browser/android/compositor/tab_content_manager.h"
- #include "components/viz/common/quads/offset_tag.h"
-+#include "content/public/browser/web_contents.h"
- #include "third_party/skia/include/core/SkColor.h"
- #include "ui/android/resources/resource_manager_impl.h"
-+#include "ui/android/view_android.h"
- 
- // Must come after all headers that specialize FromJniType() / ToJniType().
- #include "chrome/android/chrome_jni_headers/StaticTabSceneLayer_jni.h"
-@@ -67,6 +69,8 @@ void StaticTabSceneLayer::UpdateTabLayer
+@@ -67,6 +67,8 @@ void StaticTabSceneLayer::UpdateTabLayer
                                           int32_t default_background_color,
                                           float x,
                                           float y,
@@ -632,7 +618,7 @@ Forwarded: not-needed
                                           const JavaRef<jobject>& joffset_tag) {
    DCHECK(tab_content_manager_)
        << "TabContentManager must be set before updating the layer";
-@@ -90,11 +94,15 @@ void StaticTabSceneLayer::UpdateTabLayer
+@@ -94,11 +96,15 @@ void StaticTabSceneLayer::UpdateTabLayer
      }
    }
  
@@ -650,7 +636,7 @@ Forwarded: not-needed
  
    content_layer_->layer()->SetPosition(gfx::PointF(x, y));
    content_layer_->layer()->SetIsDrawable(true);
-@@ -103,6 +111,37 @@ void StaticTabSceneLayer::UpdateTabLayer
+@@ -107,6 +113,37 @@ void StaticTabSceneLayer::UpdateTabLayer
    content_layer_->layer()->SetOffsetTag(tag);
  }
  

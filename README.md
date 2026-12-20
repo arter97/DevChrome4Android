@@ -32,7 +32,7 @@ Prebuilt APKs are available on the
 
 ```sh
 mv src src.old                         # if updating
-scripts/fetch-source.sh 148.0.7778.96  # tarball -> src/, Android deps, quilt push -a
+scripts/fetch-source.sh 155.0.8059.85  # tarball -> src/, Android deps, quilt push -a
 scripts/build.sh                       # gn gen + autoninja chrome_public_apk
 scripts/build-watch.sh                 # same, detached; returns at the first failure or exit
 ```

@@ -9,12 +9,12 @@ Forwarded: not-needed
 
 --- a/content/public/common/content_features.cc
 +++ b/content/public/common/content_features.cc
-@@ -38,7 +38,7 @@ BASE_FEATURE(kAndroidCaptureKeyEvents, b
- BASE_FEATURE(kAndroidCaretBrowsing, base::FEATURE_DISABLED_BY_DEFAULT);
+@@ -42,7 +42,7 @@ BASE_FEATURE(kAperitifHelpers, base::FEA
+ #endif
  
  // DevTools frontend for Android.
 -BASE_FEATURE(kAndroidDevToolsFrontend, base::FEATURE_DISABLED_BY_DEFAULT);
 +BASE_FEATURE(kAndroidDevToolsFrontend, base::FEATURE_ENABLED_BY_DEFAULT);
  
- // Enables media capturing to continue in the background.
- BASE_FEATURE(kAndroidEnableBackgroundMediaCapturing,
+ // Enables media to continue playing in the background.
+ BASE_FEATURE(kAndroidEnableBackgroundMediaLargeFormFactors,

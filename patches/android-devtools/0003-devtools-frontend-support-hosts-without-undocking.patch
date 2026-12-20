@@ -7,17 +7,17 @@ Forwarded: not-needed
 
 --- a/third_party/devtools-frontend/src/front_end/entrypoints/main/MainImpl.ts
 +++ b/third_party/devtools-frontend/src/front_end/entrypoints/main/MainImpl.ts
-@@ -464,7 +464,8 @@ export class MainImpl {
-       hideIssueSetting: IssuesManager.IssuesManager.getHideIssueByCodeSetting(),
-     });
+@@ -452,7 +452,8 @@ export class MainImpl {
+     UI.ContextMenu.ContextMenu.installHandler(document);
+     UI.ViewManager.ViewManager.instance({forceNew: true, universe: this.#universe});
  
 -    UI.DockController.DockController.instance({forceNew: true, canDock});
 +    const canUndock = !Root.Runtime.Runtime.queryParam('noUndock');
 +    UI.DockController.DockController.instance({forceNew: true, canDock, canUndock});
-     SDK.DOMDebuggerModel.DOMDebuggerManager.instance({forceNew: true});
      const targetManager = SDK.TargetManager.TargetManager.instance();
      targetManager.addEventListener(
-@@ -874,7 +875,7 @@ export class MainMenuItem implements UI.
+         SDK.TargetManager.Events.SUSPEND_STATE_CHANGED, this.#onSuspendStateChanged.bind(this));
+@@ -798,7 +799,7 @@ export class MainMenuItem implements UI.
            ${i18nString(UIStrings.dockSide)}
          </span>
          <devtools-toolbar @mousedown=${(event: Event) => event.consume()}>
@@ -26,7 +26,7 @@ Forwarded: not-needed
                             jslog=${VisualLogging.toggle().track({click: true}).context('current-dock-state-undock')}
                             title=${i18nString(UIStrings.undockIntoSeparateWindow)}
                             aria-label=${i18nString(UIStrings.undockIntoSeparateWindow)}
-@@ -883,7 +884,7 @@ export class MainMenuItem implements UI.
+@@ -807,7 +808,7 @@ export class MainMenuItem implements UI.
                             .toggledIconName=${'dock-window'}
                             .toggleType=${Buttons.Button.ToggleType.PRIMARY}
                             .variant=${Buttons.Button.Variant.ICON_TOGGLE}
@@ -37,7 +37,7 @@ Forwarded: not-needed
                             title=${i18nString(UIStrings.dockToLeft)}
 --- a/third_party/devtools-frontend/src/front_end/ui/legacy/DockController.ts
 +++ b/third_party/devtools-frontend/src/front_end/ui/legacy/DockController.ts
-@@ -33,14 +33,19 @@ let dockControllerInstance: DockControll
+@@ -34,14 +34,19 @@ let dockControllerInstance: DockControll
  
  export class DockController extends Common.ObjectWrapper.ObjectWrapper<EventTypes> {
    #canDock: boolean;
@@ -58,7 +58,7 @@ Forwarded: not-needed
  
      this.closeButton = new ToolbarButton(i18nString(UIStrings.close), 'cross');
      this.closeButton.element.setAttribute('jslog', `${VisualLogging.close().track({click: true})}`);
-@@ -60,10 +65,10 @@ export class DockController extends Comm
+@@ -63,10 +68,10 @@ export class DockController extends Comm
      }
  
      this.currentDockStateSetting.addChangeListener(this.dockSideChanged, this);
@@ -71,7 +71,7 @@ Forwarded: not-needed
        this.currentDockStateSetting.set(DockState.BOTTOM);
      }
    }
-@@ -71,10 +76,11 @@ export class DockController extends Comm
+@@ -74,10 +79,11 @@ export class DockController extends Comm
    static instance(opts: {
      forceNew: boolean|null,
      canDock: boolean,
@@ -85,7 +85,7 @@ Forwarded: not-needed
      }
  
      return dockControllerInstance;
-@@ -106,14 +112,22 @@ export class DockController extends Comm
+@@ -109,14 +115,22 @@ export class DockController extends Comm
      return this.#canDock;
    }
  
@@ -110,7 +110,7 @@ Forwarded: not-needed
      }
  
      if (this.#dockSide === dockSide) {
-@@ -147,8 +161,8 @@ export class DockController extends Comm
+@@ -150,8 +164,8 @@ export class DockController extends Comm
  
    toggleDockSide(): void {
      if (this.lastDockStateSetting.get() === this.currentDockStateSetting.get()) {
